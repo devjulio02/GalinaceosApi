@@ -1,6 +1,6 @@
 # GalinaceosApi - Atividade 2
 
-Interface de Programação de Aplicações (API) desenvolvida com o microframework Flask para extração, persistência e filtragem de dados demográficos sobre a avicultura nacional.
+API desenvolvida com Flask para extração, persistência e filtragem de dados demográficos sobre a avicultura nacional.
 
 ## Funcionalidades do Projeto
 
