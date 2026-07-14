@@ -11,9 +11,9 @@ class GalinaceoRepository:
         valores = []
         
         if filtros:
-            campos_filtráveis = ['sist_cria', 'niv_terr', 'cod_terr', 'nom_terr', 'cl_gal']
+            campos_filtraveis = ['sist_cria', 'niv_terr', 'cod_terr', 'nom_terr', 'cl_gal']
             
-            for campo in campos_filtráveis:
+            for campo in campos_filtraveis:
                 valor = filtros.get(campo)
                 if valor: 
                     condicoes.append(f"{campo} = %s")

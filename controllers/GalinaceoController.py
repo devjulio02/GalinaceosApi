@@ -19,7 +19,7 @@ def getAll():
             'cl_gal': request.args.get('CL_GAL') or request.args.get('cl_gal')
         }
         
-        filtros_limpos = {k: v for k, v in filtros.items() if v is not None}
+        filtros_limpos = {chave: valor for chave, valor in filtros.items() if valor is not None}
         
         registos = service.getAll(filtros_limpos)
         return jsonify([r.toDict() for r in registos]), 200
@@ -31,10 +31,10 @@ def getAll():
 @galinaceos_bp.get("/<int:id>")
 def getById(id: int):
     try:
-        registo = service.getById(id)
-        if registo is None:
-            return {"mensagem": "O registo não foi encontrado"}, 404
-        return jsonify(registo.toDict()), 200
+        registro = service.getById(id)
+        if registro is None:
+            return {"mensagem": "O registro não foi encontrado"}, 404
+        return jsonify(registro.toDict()), 200
     except psycopg2.Error as e:
         logger.error(e)
         return {"erro": "Erro interno na base de dados"}, 500
