@@ -21,8 +21,8 @@ def getAll():
         
         filtros_limpos = {chave: valor for chave, valor in filtros.items() if valor is not None}
         
-        registos = service.getAll(filtros_limpos)
-        return jsonify([r.toDict() for r in registos]), 200
+        registros = service.getAll(filtros_limpos)
+        return jsonify([r.toDict() for r in registros]), 200
         
     except psycopg2.Error as e:
         logger.error(e)
