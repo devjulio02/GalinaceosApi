@@ -1,19 +1,31 @@
 from marshmallow import Schema, fields, validate
+from flask_restful import fields as dto
 
-class Galpao():
-    def __init__(self, id, nome, capacidade, tipo):
-        self.id = id
+from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import String, Integer
+
+from helpers.database import db
+
+# Molde para formatar a saída JSON
+galpao_fields = {
+    'id': dto.Integer,
+    'nome': dto.String,
+    'capacidade': dto.Integer,
+    'tipo': dto.String
+}
+
+class Galpao(db.Model):
+    __tablename__ = "tb_galpao"
+
+    id: Mapped[int] = mapped_column("id", primary_key=True)
+    nome: Mapped[str] = mapped_column("nome", String(), nullable=False)
+    capacidade: Mapped[int] = mapped_column("capacidade", Integer(), nullable=False)
+    tipo: Mapped[str] = mapped_column("tipo", String(), nullable=False)
+
+    def __init__(self, nome, capacidade, tipo):
         self.nome = nome
         self.capacidade = capacidade
         self.tipo = tipo
-
-    def toDict(self):
-        return {
-            "id": self.id, 
-            "nome": self.nome, 
-            "capacidade": self.capacidade,
-            "tipo": self.tipo
-        }
 
 class GalpaoSchema(Schema):
     nome = fields.Str(required=True, error_messages={

@@ -1,46 +1,44 @@
-from helpers.database import get_conn
+from sqlalchemy import select, cast, String, func
+
+from helpers.database import db
 from helpers.logger import logger
+from models.Galpao import Galpao
 
 class GalpaoRepository():
+    def getAll(self, filtros: dict = None):
+        stmt = select(Galpao)
+        if filtros:
+            for chave, valor in filtros.items():
+                coluna = getattr(Galpao, chave)
+                # Transforma a coluna em texto e busca ocorrências parciais ignorando caixa alta/baixa
+                stmt = stmt.filter(func.unaccent(cast(coluna, String)).ilike(func.unaccent(f"%{valor}%")))
+        return db.session.execute(stmt).scalars().all()
+
     def getByIdGalpao(self, id):
-        conn = get_conn()
-        cursor = conn.cursor()
-        logger.info("Repositório: Preparando statement para buscar galpão por ID.")
-        stmt = "select * from tb_galpao where id=%s"
-        cursor.execute(stmt, (id, ))
-        return cursor.fetchone()
+        logger.info("Consultando galpão pelo id.")
+        return db.session.get(Galpao, id)
 
-    def getAll(self):
-        conn = get_conn()
-        cursor = conn.cursor()
-        logger.info("Repositório: Buscando todos os galpões.")
-        cursor.execute("select * from tb_galpao")
-        return cursor.fetchall()
+    def insert(self, nome, capacidade, tipo):
+        galpao = Galpao(nome, capacidade, tipo)
+        db.session.add(galpao)
+        db.session.commit()
+        logger.info(f"Galpão inserido com id: {galpao.id}")
+        return galpao
 
-    def salvar(self, nome, capacidade, tipo):
-        conn = get_conn()
-        cursor = conn.cursor()
-        logger.info("Repositório: Inserindo novo galpão.")
-        cursor.execute(
-            "INSERT INTO tb_galpao(nome, capacidade, tipo) VALUES(%s, %s, %s)",
-            (nome, capacidade, tipo)
-        )
-        conn.commit()
+    def update(self, id, nome, capacidade, tipo):
+        galpao = db.session.get(Galpao, id)
+        if galpao is None:
+            return None
+        galpao.nome = nome
+        galpao.capacidade = capacidade
+        galpao.tipo = tipo
+        db.session.commit()
+        return galpao
 
-    def atualizar(self, id, nome, capacidade, tipo):
-        conn = get_conn()
-        cursor = conn.cursor()
-        logger.info(f"Repositório: Atualizando galpão {id}.")
-        cursor.execute(
-            "UPDATE tb_galpao SET nome = %s, capacidade = %s, tipo = %s WHERE id = %s",
-            (nome, capacidade, tipo, id)
-        )
-        conn.commit()
-        return cursor.rowcount
-
-    def deletar(self, id):
-        conn = get_conn()
-        cursor = conn.cursor()
-        logger.info(f"Repositório: Deletando galpão {id}.")
-        cursor.execute("delete from tb_galpao where id=%s", (id, ))
-        conn.commit()
+    def delete(self, id):
+        galpao = db.session.get(Galpao, id)
+        if galpao is None:
+            return False
+        db.session.delete(galpao)
+        db.session.commit()
+        return True

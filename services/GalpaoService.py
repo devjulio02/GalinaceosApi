@@ -1,39 +1,37 @@
 from helpers.logger import logger
 from repositories.GalpaoRepository import GalpaoRepository
-from models.Galpao import Galpao
 
 class GalpoesService():
     def __init__(self):
         self.galpaoRepository = GalpaoRepository()
 
-    def getByIdGalpao(self, id):
-        row = self.galpaoRepository.getByIdGalpao(id)
-        logger.info("Service: Lendo informações do resultado da consulta ao banco (Galpão)")
-        if row is not None:
-            return Galpao(row[0], row[1], row[2], row[3])
-        return None
-
-    def getAllGalpoes(self):
-        rows = self.galpaoRepository.getAll()
-        galpoes = []
-        for row in rows:
-            galpao = Galpao(row[0], row[1], row[2], row[3])
-            galpoes.append(galpao.toDict())
+    def getAll(self, filtros: dict = None):
+        galpoes = self.galpaoRepository.getAll(filtros)
+        logger.info(f"Retornando {len(galpoes)} galpões")
         return galpoes
 
-    def criarGalpao(self, dados):
-        self.galpaoRepository.salvar(dados["nome"], dados["capacidade"], dados["tipo"])
-        return {"mensagem": "Galpão criado com sucesso!"}
+    def getByIdGalpao(self, id):
+        galpao = self.galpaoRepository.getByIdGalpao(id)
+        logger.info("Lendo informações do resultado da consulta ao banco (Galpão)")
+        return galpao
 
-    def atualizarGalpao(self, id, dados):
-        linhas = self.galpaoRepository.atualizar(id, dados["nome"], dados["capacidade"], dados["tipo"])
-        if linhas == 0:
-            return None
-        return {"mensagem": "Galpão atualizado com sucesso!"}
+    def create(self, data):
+        galpao = self.galpaoRepository.insert(
+            data["nome"], data["capacidade"], data["tipo"]
+        )
+        logger.info(f"Galpão criado com id: {galpao.id}")
+        return galpao
 
-    def deletarGalpao(self, id):
-        existe = self.getByIdGalpao(id)
-        if not existe:
+    def update(self, id, data):
+        galpao = self.galpaoRepository.update(
+            id, data["nome"], data["capacidade"], data["tipo"]
+        )
+        if galpao is None:
             return None
-        self.galpaoRepository.deletar(id)
-        return {"mensagem": "Galpão removido com sucesso!"}
+        logger.info(f"Galpão {id} atualizado")
+        return galpao
+
+    def delete(self, id):
+        removido = self.galpaoRepository.delete(id)
+        logger.info(f"Galpão {id} removido: {removido}")
+        return removido

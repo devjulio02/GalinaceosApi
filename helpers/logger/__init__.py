@@ -1,15 +1,24 @@
 import logging
+from logging.handlers import RotatingFileHandler
+from logging import StreamHandler
+from flask import current_app
 
-logger = logging.getLogger('GalinaceosApi')
+from helpers.application import app
+
+# logger = app.logger
+# logger =  current_app.logger
+logger = logging.getLogger(__name__)
+
 logger.setLevel(logging.INFO)
+formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
 
-formatacao = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+# 2 Handlers
+# Terminal
+streamHandler = StreamHandler()  # Log messages to console
+streamHandler.setFormatter(formatter)
+logger.addHandler(streamHandler)
 
-console_handler = logging.StreamHandler()
-console_handler.setFormatter(formatacao)
-
-file_handler = logging.FileHandler('api.log', encoding='utf-8')
-file_handler.setFormatter(formatacao)
-
-logger.addHandler(console_handler)
-logger.addHandler(file_handler)
+# Arquivo - Rotação autmática.
+fileHandler = RotatingFileHandler('app.log', maxBytes=10000, backupCount=3)
+fileHandler.setFormatter(formatter)
+logger.addHandler(fileHandler)

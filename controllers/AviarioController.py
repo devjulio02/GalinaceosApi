@@ -1,74 +1,50 @@
-from flask import Blueprint, request, jsonify
-import psycopg2 
+from flask import request, jsonify
+from flask_restful import Resource, marshal
 from marshmallow import ValidationError
 
-from models.Aviario import AviarioSchema
+from models.Aviario import AviarioSchema, aviario_fields
 from services.AviarioService import AviariosService
 from helpers.logger import logger
 
-aviario_bp = Blueprint('aviario', __name__, url_prefix='/aviarios')
-aviariosService = AviariosService()
+CAMPOS_FILTRO = {"nome", "capacidade"}
 
-@aviario_bp.get("/<int:id>")
-def getByIdAviarios(id: int):
-    logger.info(f"Controller: Buscando aviário pelo id: {id}")
-    try:
-        aviario = aviariosService.getByIdAviario(id)
+class AviariosController(Resource):
+    def get(self):
+        logger.info("Listando todos os aviários")
+        filtros = {k: v for k, v in request.args.items()
+                   if k in CAMPOS_FILTRO and v}
+        aviarios = AviariosService().getAll(filtros)
+        return marshal(aviarios, aviario_fields), 200
+
+    def post(self):
+        try:
+            data = AviarioSchema().load(request.get_json())
+            aviario = AviariosService().create(data)
+            return marshal(aviario, aviario_fields), 201
+        except ValidationError as err:
+            return jsonify(err.messages), 400
+
+class AviarioController(Resource):
+    def get(self, aviario_id):
+        logger.info(f"Listando aviário pelo id: {aviario_id}")
+        aviario = AviariosService().getByIdAviario(aviario_id)
         if aviario is None:
             return {"mensagem": "O aviário não foi encontrado"}, 404
-        return aviario.toDict(), 200
-    except psycopg2.Error as e:
-        logger.error(e)
-        return {"erro": "Erro interno no banco de dados"}, 500
+        return marshal(aviario, aviario_fields), 200
 
-@aviario_bp.get("/")
-def getAviarios():
-    logger.info("Controller: Listando todos os aviários")
-    try:
-        aviarios = aviariosService.getAllAviarios()
-        return jsonify(aviarios), 200
-    except psycopg2.Error as e:
-        logger.error(e)
-        return {"erro": "Erro interno no banco de dados"}, 500
+    def put(self, aviario_id):
+        try:
+            data = AviarioSchema().load(request.get_json())
+            aviario = AviariosService().update(aviario_id, data)
+            if aviario is None:
+                return {"mensagem": "O aviário não foi encontrado"}, 404
+            return marshal(aviario, aviario_fields), 200
+        except ValidationError as err:
+            return jsonify(err.messages), 400
 
-@aviario_bp.post("/")
-def postAviarios():
-    try:
-        aviarioJson = request.get_json()
-        schema = AviarioSchema()
-        dados_validados = schema.load(aviarioJson)
-        mensagem = aviariosService.criarAviario(dados_validados)
-        return jsonify(mensagem), 201
-    except ValidationError as err:
-        return jsonify(err.messages), 400
-    except psycopg2.Error as e:
-        logger.error(e)
-        return {"erro": "Erro interno no banco de dados"}, 500
-
-@aviario_bp.put("/<int:id>")
-def putAviarios(id: int):
-    try:
-        aviarioJson = request.get_json()
-        schema = AviarioSchema()
-        dados_validados = schema.load(aviarioJson)
-        resultado = aviariosService.atualizarAviario(id, dados_validados)
-        if resultado is None:
-            return {"erro": "Aviário não encontrado."}, 404
-        return jsonify(resultado), 200
-    except ValidationError as err:
-        return jsonify(err.messages), 400
-    except psycopg2.Error as e:
-        logger.error(e)
-        return {"erro": "Erro interno no banco de dados"}, 500
-
-@aviario_bp.delete("/<int:id>")
-def deleteAviarios(id: int):
-    logger.info(f"Controller: Deletando aviário id: {id}")
-    try:
-        resultado = aviariosService.deletarAviario(id)
-        if resultado is None:
-            return {"mensagem": "Não foi possível remover: O aviário informado não existe no sistema."}, 404
-        return jsonify(resultado), 202
-    except psycopg2.Error as e:
-        logger.error(e)
-        return {"erro": "Erro interno no banco de dados"}, 500
+    def delete(self, aviario_id):
+        logger.info(f"Removendo aviário id: {aviario_id}")
+        removido = AviariosService().delete(aviario_id)
+        if not removido:
+            return {"mensagem": "O aviário não foi encontrado"}, 404
+        return {"mensagem": "Aviário removido com sucesso!"}, 200

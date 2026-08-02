@@ -1,40 +1,30 @@
-from flask import Blueprint, request, jsonify
-import psycopg2
+from flask import request
+from flask_restful import Resource, marshal
 
+from models.Galinaceo import galinaceo_fields
 from services.GalinaceoService import GalinaceoService
 from helpers.logger import logger
 
-galinaceos_bp = Blueprint('galinaceos', __name__, url_prefix='/galinaceos')
-service = GalinaceoService()
+# Sempre em letras minúsculas para bater com os nomes das colunas no banco/model
+CAMPOS_FILTRO = {"sist_cria", "niv_terr", "cod_terr", "nom_terr", "cl_gal"}
 
-@galinaceos_bp.get("/")
-def getAll():
-    logger.info("Controller: Listando registos com filtros dinâmicos")
-    try:
-        filtros = {
-            'sist_cria': request.args.get('SIST_CRIA') or request.args.get('sist_cria'),
-            'niv_terr': request.args.get('NIV_TERR') or request.args.get('niv_terr'),
-            'cod_terr': request.args.get('COD_TERR') or request.args.get('cod_terr'),
-            'nom_terr': request.args.get('NOM_TERR') or request.args.get('nom_terr'),
-            'cl_gal': request.args.get('CL_GAL') or request.args.get('cl_gal')
-        }
+class GalinaceosController(Resource):
+    def get(self):
+        logger.info("Listando registros de galináceos com filtros")
         
-        filtros_limpos = {chave: valor for chave, valor in filtros.items() if valor is not None}
-        
-        registros = service.getAll(filtros_limpos)
-        return jsonify([r.toDict() for r in registros]), 200
-        
-    except psycopg2.Error as e:
-        logger.error(e)
-        return {"erro": "Erro interno na base de dados"}, 500
+        filtros = {}
+        for k, v in request.args.items():
+            chave_limpa = k.lower() # Converte SIST_CRIA para sist_cria automaticamente
+            if chave_limpa in CAMPOS_FILTRO and v:
+                filtros[chave_limpa] = v
+                
+        registros = GalinaceoService().getAll(filtros)
+        return marshal(registros, galinaceo_fields), 200
 
-@galinaceos_bp.get("/<int:id>")
-def getById(id: int):
-    try:
-        registro = service.getById(id)
+class GalinaceoController(Resource):
+    def get(self, galinaceo_id):
+        logger.info(f"Listando galináceo pelo id: {galinaceo_id}")
+        registro = GalinaceoService().getById(galinaceo_id)
         if registro is None:
             return {"mensagem": "O registro não foi encontrado"}, 404
-        return jsonify(registro.toDict()), 200
-    except psycopg2.Error as e:
-        logger.error(e)
-        return {"erro": "Erro interno na base de dados"}, 500
+        return marshal(registro, galinaceo_fields), 200

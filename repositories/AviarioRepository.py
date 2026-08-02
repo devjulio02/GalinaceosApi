@@ -1,46 +1,43 @@
-from helpers.database import get_conn
+from sqlalchemy import select, cast, String, func
+
+from helpers.database import db
 from helpers.logger import logger
+from models.Aviario import Aviario
 
 class AviarioRepository():
+    def getAll(self, filtros: dict = None):
+        stmt = select(Aviario)
+        if filtros:
+            for chave, valor in filtros.items():
+                coluna = getattr(Aviario, chave)
+                # Transforma a coluna em texto e busca ocorrências parciais ignorando caixa alta/baixa
+                stmt = stmt.filter(func.unaccent(cast(coluna, String)).ilike(func.unaccent(f"%{valor}%")))
+        return db.session.execute(stmt).scalars().all()
+
     def getByIdAviario(self, id):
-        conn = get_conn()
-        cursor = conn.cursor()
-        logger.info("Repositório: Preparando statement para buscar aviário por ID.")
-        stmt = "select * from tb_aviario where id=%s"
-        cursor.execute(stmt, (id, ))
-        return cursor.fetchone()
+        logger.info("Consultando aviário pelo id.")
+        return db.session.get(Aviario, id)
 
-    def getAll(self):
-        conn = get_conn()
-        cursor = conn.cursor()
-        logger.info("Repositório: Buscando todos os aviários.")
-        cursor.execute("select * from tb_aviario")
-        return cursor.fetchall()
+    def insert(self, nome, capacidade):
+        aviario = Aviario(nome, capacidade)
+        db.session.add(aviario)
+        db.session.commit()
+        logger.info(f"Aviário inserido com id: {aviario.id}")
+        return aviario
 
-    def salvar(self, nome, capacidade):
-        conn = get_conn()
-        cursor = conn.cursor()
-        logger.info("Repositório: Inserindo novo aviário.")
-        cursor.execute(
-            "INSERT INTO tb_aviario(nome, capacidade) VALUES(%s, %s)",
-            (nome, capacidade)
-        )
-        conn.commit()
+    def update(self, id, nome, capacidade):
+        aviario = db.session.get(Aviario, id)
+        if aviario is None:
+            return None
+        aviario.nome = nome
+        aviario.capacidade = capacidade
+        db.session.commit()
+        return aviario
 
-    def atualizar(self, id, nome, capacidade):
-        conn = get_conn()
-        cursor = conn.cursor()
-        logger.info(f"Repositório: Atualizando aviário {id}.")
-        cursor.execute(
-            "UPDATE tb_aviario SET nome = %s, capacidade = %s WHERE id = %s",
-            (nome, capacidade, id)
-        )
-        conn.commit()
-        return cursor.rowcount
-
-    def deletar(self, id):
-        conn = get_conn()
-        cursor = conn.cursor()
-        logger.info(f"Repositório: Deletando aviário {id}.")
-        cursor.execute("delete from tb_aviario where id=%s", (id, ))
-        conn.commit()
+    def delete(self, id):
+        aviario = db.session.get(Aviario, id)
+        if aviario is None:
+            return False
+        db.session.delete(aviario)
+        db.session.commit()
+        return True

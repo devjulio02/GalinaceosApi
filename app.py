@@ -1,30 +1,40 @@
-from helpers.application import app
-from helpers.logger import logger
+from helpers.application import app, api
+from helpers.database import db
+from sqlalchemy import text
 
-# 1. Importação dos controllers de ambas as APIs
-from controllers.GalinaceoController import galinaceos_bp
-from controllers.AvicultorController import avicultor_bp
-from controllers.AviculaController import avicula_bp
-from controllers.GalpaoController import galpao_bp
-from controllers.AviarioController import aviario_bp
+# 1. Importação dos controllers
+from controllers.IndexController import IndexController, HealthController
+from controllers.AvicultorController import AvicultoresController, AvicultorController
+from controllers.EnderecoController import EnderecosController, EnderecoController
+from controllers.AviarioController import AviariosController, AviarioController
+from controllers.AvicolaController import AvicolasController, AvicolaController
+from controllers.GalpaoController import GalpoesController, GalpaoController
+from controllers.GalinaceoController import GalinaceosController, GalinaceoController
 
-# 2. Registro dos Blueprints 
-app.register_blueprint(galinaceos_bp)
-app.register_blueprint(avicultor_bp)
-app.register_blueprint(avicula_bp)
-app.register_blueprint(galpao_bp)
-app.register_blueprint(aviario_bp)
+# app.register_blueprint(index_bp)
+api.add_resource(IndexController, '/')
+api.add_resource(HealthController, '/health')
+# app.register_blueprint(avicultor_bp)
+api.add_resource(AvicultoresController, "/avicultores")
+api.add_resource(AvicultorController, "/avicultores/<int:avicultor_id>")
+# app.register_blueprint(endereco_bp)
+api.add_resource(EnderecosController, "/enderecos")
+api.add_resource(EnderecoController, "/enderecos/<int:endereco_id>")
+# app.register_blueprint(aviario_bp)
+api.add_resource(AviariosController, "/aviarios")
+api.add_resource(AviarioController, "/aviarios/<int:aviario_id>")
+# app.register_blueprint(avicula_bp)
+api.add_resource(AvicolasController, "/avicolas")
+api.add_resource(AvicolaController, "/avicolas/<int:avicola_id>")
+# app.register_blueprint(avicula_bp)
+api.add_resource(GalpoesController, "/galpoes")
+api.add_resource(GalpaoController, "/galpoes/<int:galpao_id>")
+# app.register_blueprint(galinaceo_bp)
+api.add_resource(GalinaceosController, "/galinaceos")
+api.add_resource(GalinaceoController, "/galinaceos/<int:galinaceo_id>")
 
-# 3. Rotas base utilitárias herdadas do FlaskApi
-@app.get("/")
-def index():
-    return '{"versao":"1.0.1", "api":"Galinaceos + FlaskApi Integrados"}', 200
-
-@app.get("/health")
-def healthCheck():
-    return '{"online": true}', 200
-
-# 4. Inicialização da aplicação
-if __name__ == '__main__':
-    logger.info("Iniciando a API Integrada (Galinaceos + FlaskApi)...")
-    app.run(host='0.0.0.0', port=5000, debug=True)
+with app.app_context():
+    # consultas sem acento
+    db.session.execute(text("CREATE EXTENSION IF NOT EXISTS unaccent;"))
+    db.session.commit()
+    db.create_all()

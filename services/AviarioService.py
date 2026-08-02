@@ -1,39 +1,37 @@
 from helpers.logger import logger
 from repositories.AviarioRepository import AviarioRepository
-from models.Aviario import Aviario
 
 class AviariosService():
     def __init__(self):
         self.aviarioRepository = AviarioRepository()
 
-    def getByIdAviario(self, id):
-        row = self.aviarioRepository.getByIdAviario(id)
-        logger.info("Service: Lendo informações do resultado da consulta ao banco (Aviário)")
-        if row is not None:
-            return Aviario(row[0], row[1], row[2])
-        return None
-
-    def getAllAviarios(self):
-        rows = self.aviarioRepository.getAll()
-        aviarios = []
-        for row in rows:
-            aviario = Aviario(row[0], row[1], row[2])
-            aviarios.append(aviario.toDict())
+    def getAll(self, filtros: dict = None):
+        aviarios = self.aviarioRepository.getAll(filtros)
+        logger.info(f"Retornando {len(aviarios)} aviários")
         return aviarios
 
-    def criarAviario(self, dados):
-        self.aviarioRepository.salvar(dados["nome"], dados["capacidade"])
-        return {"mensagem": "Aviário criado com sucesso!"}
+    def getByIdAviario(self, id):
+        aviario = self.aviarioRepository.getByIdAviario(id)
+        logger.info("Lendo informações do resultado da consulta ao banco (Aviário)")
+        return aviario
 
-    def atualizarAviario(self, id, dados):
-        linhas = self.aviarioRepository.atualizar(id, dados["nome"], dados["capacidade"])
-        if linhas == 0:
-            return None
-        return {"mensagem": "Aviário atualizado com sucesso!"}
+    def create(self, data):
+        aviario = self.aviarioRepository.insert(
+            data["nome"], data["capacidade"]
+        )
+        logger.info(f"Aviário criado com id: {aviario.id}")
+        return aviario
 
-    def deletarAviario(self, id):
-        existe = self.getByIdAviario(id)
-        if not existe:
+    def update(self, id, data):
+        aviario = self.aviarioRepository.update(
+            id, data["nome"], data["capacidade"]
+        )
+        if aviario is None:
             return None
-        self.aviarioRepository.deletar(id)
-        return {"mensagem": "Aviário removido com sucesso!"}
+        logger.info(f"Aviário {id} atualizado")
+        return aviario
+
+    def delete(self, id):
+        removido = self.aviarioRepository.delete(id)
+        logger.info(f"Aviário {id} removido: {removido}")
+        return removido

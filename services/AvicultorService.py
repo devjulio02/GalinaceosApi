@@ -1,46 +1,38 @@
 from helpers.logger import logger
 from repositories.AvicultorRepository import AvicultorRepository
-from models.Avicultor import Avicultor
+
 
 class AvilcultorService():
     def __init__(self):
         self.avicultorRepository = AvicultorRepository()
 
-    def getByIdAvicultor(self, id):
-        row = self.avicultorRepository.getByIdAvicultor(id)
-        logger.info("Service: Lendo informações do resultado da consulta ao banco")
-        if row is not None:
-            # Mantendo o desempacotamento que você já conhece
-            return Avicultor(row[0], row[1], row[2], row[3], row[4])
-        return None
-
-    def getAllAvicultores(self):
-        rows = self.avicultorRepository.getAll()
-        avicultores = []
-        for row in rows:
-            avicultor = Avicultor(row[0], row[1], row[2], row[3], row[4])
-            avicultores.append(avicultor.toDict())
+    def getAll(self, filtros: dict = None):
+        avicultores = self.avicultorRepository.getAll(filtros)
+        logger.info(f"Retornando {len(avicultores)} avicultores")
         return avicultores
 
-    def criarAvicultor(self, dados):
-        self.avicultorRepository.salvar(
-            dados["nome"], str(dados["nascimento"]), dados["cpf"], dados["caf"]
-        )
-        return {"mensagem": "Avicultor criado com sucesso!"}
+    def getByIdAvicultor(self, id):
+        avicultor = self.avicultorRepository.getByIdAvicultor(id)
+        logger.info("Lendo informações do resultado da consulta ao banco")
+        return avicultor
 
-    def atualizarAvicultor(self, id, dados):
-        linhas = self.avicultorRepository.atualizar(
-            id, dados["nome"], str(dados["nascimento"]), dados["cpf"], dados["caf"]
+    def create(self, data):
+        avicultor = self.avicultorRepository.insert(
+            data["nome"], data["nascimento"], data["cpf"], data["caf"]
         )
-        if linhas == 0:
-            return None # Retorna None se não achar o ID
-        return {"mensagem": "Avicultor atualizado com sucesso!"}
+        logger.info(f"Avicultor criado com id: {avicultor.id}")
+        return avicultor
 
-    def deletarAvicultor(self, id):
-        # Regra de negócio: verificar se existe antes de deletar
-        existe = self.getByIdAvicultor(id)
-        if not existe:
+    def update(self, id, data):
+        avicultor = self.avicultorRepository.update(
+            id, data["nome"], data["nascimento"], data["cpf"], data["caf"]
+        )
+        if avicultor is None:
             return None
-        
-        self.avicultorRepository.deletar(id)
-        return {"mensagem": "Avicultor removido com sucesso!"}
+        logger.info(f"Avicultor {id} atualizado")
+        return avicultor
+
+    def delete(self, id):
+        removido = self.avicultorRepository.delete(id)
+        logger.info(f"Avicultor {id} removido: {removido}")
+        return removido

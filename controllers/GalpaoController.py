@@ -1,74 +1,50 @@
-from flask import Blueprint, request, jsonify
-import psycopg2
+from flask import request, jsonify
+from flask_restful import Resource, marshal
 from marshmallow import ValidationError
 
-from models.Galpao import GalpaoSchema
+from models.Galpao import GalpaoSchema, galpao_fields
 from services.GalpaoService import GalpoesService
 from helpers.logger import logger
 
-galpao_bp = Blueprint('galpao', __name__, url_prefix='/galpoes')
-galpoesService = GalpoesService()
+CAMPOS_FILTRO = {"nome", "capacidade", "tipo"}
 
-@galpao_bp.get("/<int:id>")
-def getByIdGalpoes(id: int):
-    logger.info(f"Controller: Buscando galpão pelo id: {id}")
-    try:
-        galpao = galpoesService.getByIdGalpao(id)
+class GalpoesController(Resource):
+    def get(self):
+        logger.info("Listando todos os galpões")
+        filtros = {k: v for k, v in request.args.items()
+                   if k in CAMPOS_FILTRO and v}
+        galpoes = GalpoesService().getAll(filtros)
+        return marshal(galpoes, galpao_fields), 200
+
+    def post(self):
+        try:
+            data = GalpaoSchema().load(request.get_json())
+            galpao = GalpoesService().create(data)
+            return marshal(galpao, galpao_fields), 201
+        except ValidationError as err:
+            return jsonify(err.messages), 400
+
+class GalpaoController(Resource):
+    def get(self, galpao_id):
+        logger.info(f"Listando galpão pelo id: {galpao_id}")
+        galpao = GalpoesService().getByIdGalpao(galpao_id)
         if galpao is None:
             return {"mensagem": "O galpão não foi encontrado"}, 404
-        return galpao.toDict(), 200
-    except psycopg2.Error as e:
-        logger.error(e)
-        return {"erro": "Erro interno no banco de dados"}, 500
+        return marshal(galpao, galpao_fields), 200
 
-@galpao_bp.get("/")
-def getGalpoes():
-    logger.info("Controller: Listando todos os galpões")
-    try:
-        galpoes = galpoesService.getAllGalpoes()
-        return jsonify(galpoes), 200
-    except psycopg2.Error as e:
-        logger.error(e)
-        return {"erro": "Erro interno no banco de dados"}, 500
+    def put(self, galpao_id):
+        try:
+            data = GalpaoSchema().load(request.get_json())
+            galpao = GalpoesService().update(galpao_id, data)
+            if galpao is None:
+                return {"mensagem": "O galpão não foi encontrado"}, 404
+            return marshal(galpao, galpao_fields), 200
+        except ValidationError as err:
+            return jsonify(err.messages), 400
 
-@galpao_bp.post("/")
-def postGalpoes():
-    try:
-        galpaoJson = request.get_json()
-        schema = GalpaoSchema()
-        dados_validados = schema.load(galpaoJson)
-        mensagem = galpoesService.criarGalpao(dados_validados)
-        return jsonify(mensagem), 201
-    except ValidationError as err:
-        return jsonify(err.messages), 400
-    except psycopg2.Error as e:
-        logger.error(e)
-        return {"erro": "Erro interno no banco de dados"}, 500
-
-@galpao_bp.put("/<int:id>")
-def putGalpoes(id: int):
-    try:
-        galpaoJson = request.get_json()
-        schema = GalpaoSchema()
-        dados_validados = schema.load(galpaoJson)
-        resultado = galpoesService.atualizarGalpao(id, dados_validados)
-        if resultado is None:
-            return {"erro": "Galpão não encontrado."}, 404
-        return jsonify(resultado), 200
-    except ValidationError as err:
-        return jsonify(err.messages), 400
-    except psycopg2.Error as e:
-        logger.error(e)
-        return {"erro": "Erro interno no banco de dados"}, 500
-
-@galpao_bp.delete("/<int:id>")
-def deleteGalpoes(id: int):
-    logger.info(f"Controller: Deletando galpão id: {id}")
-    try:
-        resultado = galpoesService.deletarGalpao(id)
-        if resultado is None:
-            return {"mensagem": "Não foi possível remover: O galpão informado não existe no sistema."}, 404
-        return jsonify(resultado), 202
-    except psycopg2.Error as e:
-        logger.error(e)
-        return {"erro": "Erro interno no banco de dados"}, 500
+    def delete(self, galpao_id):
+        logger.info(f"Removendo galpão id: {galpao_id}")
+        removido = GalpoesService().delete(galpao_id)
+        if not removido:
+            return {"mensagem": "O galpão não foi encontrado"}, 404
+        return {"mensagem": "Galpão removido com sucesso!"}, 200
