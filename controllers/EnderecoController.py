@@ -33,20 +33,3 @@ class EnderecoController(Resource):
         if endereco is None:
             return {"mensagem": "O endereço não foi encontrado"}, 404
         return marshal(endereco, endereco_fields), 200
-
-    def put(self, endereco_id):
-        try:
-            data = EnderecoSchema().load(request.get_json())
-            endereco = EnderecoService().update(endereco_id, data)
-            if endereco is None:
-                return {"mensagem": "O endereço não foi encontrado"}, 404
-            return marshal(endereco, endereco_fields), 200
-        except ValidationError as err:
-            return jsonify(err.messages), 400
-
-    def delete(self, endereco_id):
-        logger.info(f"Removendo endereço id: {endereco_id}")
-        removido = EnderecoService().delete(endereco_id)
-        if not removido:
-            return {"mensagem": "O endereço não foi encontrado"}, 404
-        return {"mensagem": "Endereço removido com sucesso!"}, 200

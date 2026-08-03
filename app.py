@@ -6,7 +6,6 @@ from sqlalchemy import text
 from controllers.IndexController import IndexController, HealthController
 from controllers.AvicultorController import AvicultoresController, AvicultorController
 from controllers.EnderecoController import EnderecosController, EnderecoController
-from controllers.AviarioController import AviariosController, AviarioController
 from controllers.AvicolaController import AvicolasController, AvicolaController
 from controllers.GalpaoController import GalpoesController, GalpaoController
 from controllers.GalinaceoController import GalinaceosController, GalinaceoController
@@ -20,12 +19,9 @@ api.add_resource(AvicultorController, "/avicultores/<int:avicultor_id>")
 # app.register_blueprint(endereco_bp)
 api.add_resource(EnderecosController, "/enderecos")
 api.add_resource(EnderecoController, "/enderecos/<int:endereco_id>")
-# app.register_blueprint(aviario_bp)
-api.add_resource(AviariosController, "/aviarios")
-api.add_resource(AviarioController, "/aviarios/<int:aviario_id>")
 # app.register_blueprint(avicula_bp)
-api.add_resource(AvicolasController, "/avicolas")
-api.add_resource(AvicolaController, "/avicolas/<int:avicola_id>")
+api.add_resource(AvicolasController, "/avicola")
+api.add_resource(AvicolaController, "/avicola/<int:avicola_id>")
 # app.register_blueprint(avicula_bp)
 api.add_resource(GalpoesController, "/galpoes")
 api.add_resource(GalpaoController, "/galpoes/<int:galpao_id>")

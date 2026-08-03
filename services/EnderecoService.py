@@ -31,18 +31,3 @@ class EnderecoService():
         )
         logger.info(f"Endereço criado com id: {endereco.id}")
         return endereco
-
-    def update(self, id, data):
-        self._validarAvicultor(data["avicultor_id"])
-        endereco = self.enderecoRepository.update(
-            id, data.get("logradouro"), data["cep"], data.get("numero"), data["avicultor_id"]
-        )
-        if endereco is None:
-            return None
-        logger.info(f"Endereço {id} atualizado")
-        return endereco
-
-    def delete(self, id):
-        removido = self.enderecoRepository.delete(id)
-        logger.info(f"Endereço {id} removido: {removido}")
-        return removido

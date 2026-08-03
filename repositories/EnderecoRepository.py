@@ -28,22 +28,3 @@ class EnderecoRepository():
         db.session.commit()
         logger.info(f"Endereço inserido com id: {endereco.id}")
         return endereco
-
-    def update(self, id, logradouro, cep, numero, avicultor_id):
-        endereco = db.session.get(Endereco, id)
-        if endereco is None:
-            return None
-        endereco.logradouro = logradouro
-        endereco.cep = cep
-        endereco.numero = numero
-        endereco.avicultor_id = avicultor_id
-        db.session.commit()
-        return endereco
-
-    def delete(self, id):
-        endereco = db.session.get(Endereco, id)
-        if endereco is None:
-            return False
-        db.session.delete(endereco)
-        db.session.commit()
-        return True
