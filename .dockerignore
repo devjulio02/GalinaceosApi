@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+*.pyc
+*.log
+.env
+.git/
+.gitignore
+Dockerfile
+README.md
+schema.sql
+init_db.py
