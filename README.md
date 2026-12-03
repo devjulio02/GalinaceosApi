@@ -1,18 +1,31 @@
-## Atividade 3 - Criação de Dockerfile para aplicações Front e Back
+## Atividade 4 - Cache e Serviços com Redis
 
 **Aluno:** Júlio Soares da Silva  
 **Disciplina:** Gerência e Configuração de Serviços para Internet  
 
 ## Sobre o Projeto
 
-A **GalinaceosApi** é uma API RESTful desenvolvida em Flask em outra disciplina para gerenciamento de dados de avicultura. O foco desta atividade é a **containerização** desta aplicação, criando um ambiente isolado para a API e para o Banco de Dados utilizando Docker.
+Este projeto é uma evolução da **GalinaceosApi**, uma API RESTful desenvolvida em Flask para gerenciamento de dados de avicultura. O foco desta atividade é a implementação de **Cache com Redis** para otimizar a leitura de dados e a orquestração de todos os serviços (API, Banco de Dados e Cache) utilizando **Docker Compose**.
 
-## Tecnologias Utilizadas
-- **Python 3.12**
-- **Flask** e **Flask-RESTful**
-- **SQLAlchemy** (ORM)
-- **PostgreSQL** (Banco de Dados)
-- **Docker** (Containerização)
+A solução adota o padrão **Cache-Aside**: a API consulta o Redis antes de ir ao banco de dados. Se o dado estiver no cache (Hit), ele é retornado instantaneamente. Se não (Miss), a API busca no PostgreSQL, salva no Redis com um tempo de expiração (TTL) e retorna a resposta.
+
+## Tecnologias e Ferramentas
+- **Python 3.12** e **Flask**
+- **PostgreSQL** (Banco de Dados Relacional)
+- **Redis** (Cache em Memória)
+- **Docker** e **Docker Compose** (Orquestração)
+
+---
+
+## Arquitetura da Solução
+
+A infraestrutura é composta por **3 serviços** interconectados por uma rede interna do Docker (`galinaceos-net`):
+
+1.  **`db`**: Container PostgreSQL (responsável pela persistência).
+2.  **`cache`**: Container Redis (responsável pelo cache).
+3.  **`api`**: Container da aplicação Flask (que se comunica com os dois anteriores).
+
+A API **não expõe** o banco nem o Redis para o host. Apenas a porta 5001 da API é mapeada para o seu computador.
 
 ---
 
@@ -21,111 +34,116 @@ A **GalinaceosApi** é uma API RESTful desenvolvida em Flask em outra disciplina
 ```bash
 git clone https://github.com/SsJulio/GalinaceosApi
 cd GalinaceosApi
-git checkout feat/galinaceos-dockerfile
+git checkout feat/galinaceos-redis
 ```
 ---
 
-## Como executar o projeto (Ambiente Docker)
+## Como executar o projeto (Docker Compose)
 
-Para executar o projeto, precisamos subir o banco de dados e a API em containers separados e garantir que eles se comuniquem.
+### Pré-requisitos
+- Docker e Docker Compose instalados.
+- O arquivo `.env` na raiz do projeto com as credenciais do banco (`DB_USER`, `DB_PASSWORD`, `DB_NAME`).
 
-### Passo 1: Subir o Banco de Dados (PostgreSQL)
-
-O primeiro passo é criar o container do banco. Utilize o comando abaixo (lembre-se de substituir os `parâmetros` por credenciais, que devem ser idênticas às do seu arquivo `.env`):
-
-```bash
-docker run -d \
-  --name postgres_galinaceos \
-  -e POSTGRES_USER=seu_usuario \
-  -e POSTGRES_PASSWORD=sua_senha \
-  -e POSTGRES_DB=galinaceos_db \
-  -p 5436:5432 \
-  postgres:18.4-alpine3.23
-```
-
-### Passo 2: Construir a imagem da API
-
-Com o banco rodando, vamos construir a imagem da nossa API. O comando deve ser executado na raiz deste projeto:
+### Passo 1: Subir o ambiente
+Na raiz do projeto, execute:
 
 ```bash
-docker build -t galinaceos-api .
+docker compose up -d --build
 ```
+*(O `--build` garante que a imagem da API seja reconstruída com a nova dependência do Redis).*
 
-### Passo 3: Conectar a API ao Banco de Dados
-
-Para que a API encontre o banco, precisamos configurar o `DB_HOST` no arquivo `.env`. Existem diferentes formas de fazer isso, e abaixo documentamos as duas abordagens testadas.
-
-#### Abordagem A: Comunicação via IP do Container (Bridge Network)
-A API precisa do IP interno do container do banco. Para descobrir esse IP, você pode usar duas técnicas:
-
-**Técnica 1 (Comando Docker):**
+### Passo 2: Verificar o status
 ```bash
-docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' postgres_galinaceos
+docker ps
+```
+Você deve ver os 3 containers com status `Up`: `galinaceos-db-compose`, `galinaceos-redis-compose` e `galinaceos-api-compose`.
+
+### Passo 3: Popular o Banco de Dados
+Como o container do Compose cria um volume novo e vazio, é necessário popular as tabelas, você pode usar o Insomnia ou `curl` para fazer os POSTs nas rotas, conforme a seção de Endpoints.
+
+### Exemplos de posts
+
+```json
+//POST de endereço 
+{
+  "logradouro": "Rua das Galinhas",
+  "cep": "58000000",
+  "numero": 123,
+  "avicultor_id": 1
+}
+
+//POST de galpão
+{
+  "nome": "Galpão A",
+  "capacidade": 1000,
+  "tipo": "Pressão negativa"
+}
+
+//POST de avícola
+{
+  "endereco": "Sítio Boa Esperança, Km 12",
+  "territorio": "10.5"
+}
 ```
 
-**Técnica 2 (Entrando no container):**
+### Passo 4: Testar o Cache
+A API está disponível em `http://localhost:5001`. Para ver o cache em ação, faça uma requisição `GET` duas vezes seguidas para o mesmo endpoint. O log da API mostrará a diferença:
+
 ```bash
-docker exec -it postgres_galinaceos /bin/bash
-hostname -I
-exit
+# Acompanhe os logs em tempo real
+docker compose logs -f api
 ```
 
-Com o IP em mãos (ex: `172.17.0.2`), edite o seu `.env`:
-```env
-DB_HOST=172.17.0.2
-DB_PORT=5432  # Nota: Deve ser a porta interna do container (5432), e não a mapeada no host (5436)
-```
+- **1ª requisição:** `Cache MISS` (busca no PostgreSQL).
+- **2ª requisição:** `Cache HIT` (busca no Redis, muito mais rápido).
 
-Suba o container da API passando as variáveis de ambiente:
-```bash
-docker run -d \
-  --name galinaceos-api-container \
-  -p 5000:5000 \
-  --env-file .env \
-  galinaceos-api
-```
-
-#### Abordagem B: Comunicação via Network Host
-Nesta abordagem, o container da API usa a rede do próprio computador (host). Assim, ele consegue enxergar o banco na porta mapeada (5436) via `localhost`.
-
-Edite o seu `.env`:
-```env
-DB_HOST=localhost
-DB_PORT=5436
-```
-
-Suba o container sem mapear portas (o `--network host` já expõe a porta 5000 automaticamente):
-```bash
-docker run -d \
-  --name galinaceos-api-container \
-  --network host \
-  --env-file .env \
-  galinaceos-api
-```
-
-*(Nota: Embora seja possível copiar o arquivo `.env` diretamente para dentro da imagem no Dockerfile, isso não é uma boa prática de segurança. Por isso, foi usado o `--env-file` no momento da execução).*
-
-### Passo 4: Testar a API
-
-Com a API rodando, acesse os endpoints no seu navegador:
-
-- Health Check: http://localhost:5000/health
-- Aviários: http://localhost:5000/avicultores
-- Galpões: http://localhost:5000/galpoes
-- Galináceos: http://localhost:5000/galinaceos
+**Teste de performance (opcional):** No Insomnia, observe o tempo de resposta. O `Cache HIT` será na casa dos **2-5 ms**, enquanto o `MISS` será de **30-50 ms**.
 
 ---
 
-## 📋 Endpoints Disponíveis
+## Entidades com Cache Implementado
 
-Mapeamento das rotas implementadas no `app.py`:
+Para garantir a integridade da arquitetura original e o foco no escopo da atividade, o cache foi implementado nas seguintes entidades:
 
-| Método | Endpoint | Descrição |
+| Entidade | Endpoints com Cache | Justificativa |
 | :--- | :--- | :--- |
-| GET | `/health` | Verifica a saúde da API |
-| GET | `/avicultores` | Lista todos os avicultores |
-| GET | `/avicultores/<id>` | Busca um avicultor específico |
-| GET | `/avicola` | Lista os dados da avícola |
-| GET | `/enderecos` | Lista os endereços |
-| GET | `/galpoes` | Lista os galpões |
-| GET | `/galinaceos` | Lista os galináceos |
+| **Galpões** | `GET /galpoes` e `GET /galpoes/<id>` | Entidade principal, com CRUD completo. |
+| **Avícolas** | `GET /avicola` e `GET /avicola/<id>` | Entidade principal, com CRUD completo. |
+| **Endereços** | `GET /enderecos` e `GET /enderecos/<id>` | Entidade de suporte, com criação e leitura. |
+
+**Decisões de Projeto:**
+
+- **Galináceos:** A versão original do projeto foi concebida como uma tabela de consulta/relatório, **sem métodos de criação (`POST`)**. Para preservar essa característica e não alterar o escopo original, o cache não foi implementado no `GalinaceoService`, a tabela permanece vazia no ambiente de testes.
+- **Avicultores:** A entidade possui um campo `nascimento` do tipo `datetime`. O Redis armazena dados como strings (JSON). Para manter a compatibilidade com o `marshal` do Flask-RESTful e **preservar a estrutura original do Controller**, a implementação do cache nesta entidade foi postergada. A solução exigiria uma refatoração do Controller o que fugiria ao escopo da atividade ou uma conversão complexa de tipos no Service.
+
+---
+
+## Estrutura do Docker Compose
+
+O arquivo `docker-compose.yml` define os 3 serviços e a rede isolada. As variáveis de ambiente da API são injetadas diretamente no YAML (`DB_HOST=db`, `REDIS_HOST=cache`), sobrescrevendo o `.env` local para garantir a comunicação interna.
+
+*(Nota: O volume do PostgreSQL 18+ deve ser montado em `/var/lib/postgresql` e não em `/data`, conforme a documentação oficial da imagem).*
+
+---
+
+## Comandos de Gerenciamento
+
+```bash
+# Parar os containers
+docker stop
+
+# Iniciar os containers novamente
+docker start
+
+#Derrubar mantendo os volumes
+docker compose down
+
+# Derrubar tudo (remove containers, rede e volumes)
+docker compose down -v
+
+#subir os containers
+docker compose up -d
+
+# Ver os logs de um serviço específico
+docker compose logs -f api
+```

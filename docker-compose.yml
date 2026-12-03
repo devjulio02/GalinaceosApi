@@ -1,0 +1,50 @@
+services:
+  db:
+    image: postgres:18.4-alpine3.23
+    container_name: galinaceos-db-compose
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    ports:
+      - "5434:5432"  # Porta externa 5434 (para não conflitar com a 5433 do seu outro projeto)
+    volumes:
+      - pgdata:/var/lib/postgresql
+    networks:
+      - galinaceos-net
+
+  cache:
+    image: redis:7-alpine
+    container_name: galinaceos-redis-compose
+    ports:
+      - "6380:6379"  # Porta externa 6380 (para não conflitar com a 6379)
+    networks:
+      - galinaceos-net
+
+  api:
+    build: .
+    container_name: galinaceos-api-compose
+    restart: unless-stopped 
+    environment:
+      - DB_HOST=db        # Aponta para o nome do serviço do banco
+      - DB_PORT=5432      # Porta interna do banco (não a 5434 do host)
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - REDIS_HOST=cache  # Aponta para o nome do serviço do Redis
+      - REDIS_PORT=6379
+      - REDIS_DB=0
+    ports:
+      - "5001:5000"
+    depends_on:
+      - db
+      - cache
+    networks:
+      - galinaceos-net
+
+volumes:
+  pgdata:
+
+networks:
+  galinaceos-net:
+    driver: bridge
